@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Flotech world clocks</title>
+  <style>
+    :root {
+      --navy: #0B1233;
+      --cyan: #27B5E9;
+      --white: #FFFFFF;
+      --muted: rgba(255, 255, 255, 0.82);
+      --divider: rgba(39, 181, 233, 0.22);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 40px;
+      overflow: hidden;
+      background: var(--navy);
+      color: var(--white);
+      font-family: "Segoe UI", "Inter", "Source Sans 3", "Helvetica Neue", Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    .strip {
+      display: flex;
+      align-items: stretch;
+      width: 100%;
+      height: 40px;
+    }
+    .cell {
+      flex: 1 1 0;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      height: 40px;
+      position: relative;
+      padding: 0 clamp(4px, 0.7vw, 8px);
+    }
+    .cell:not(:last-child)::after {
+      content: "";
+      position: absolute;
+      right: 0;
+      top: 10px;
+      bottom: 10px;
+      width: 1px;
+      background: var(--divider);
+      pointer-events: none;
+    }
+    .label,
+    .time-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: center;
+      gap: 0.35em;
+      line-height: 1;
+      white-space: nowrap;
+      max-width: 100%;
+    }
+    .city {
+      font-size: clamp(8.5px, 1.4vw, 11px);
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      color: var(--muted);
+    }
+    .region {
+      font-size: clamp(7px, 1.15vw, 9.5px);
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--cyan);
+    }
+    .time {
+      font-size: clamp(11px, 1.75vw, 14px);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      font-feature-settings: "tnum";
+      letter-spacing: 0.01em;
+      color: var(--white);
+    }
+    .day {
+      font-size: clamp(7px, 1.1vw, 9.5px);
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--cyan);
+    }
+    .day:empty { display: none; }
+  </style>
+</head>
+<body>
+  <div class="strip" id="strip" role="group" aria-label="World clocks"></div>
+  <script>
+    (function () {
+      var ZONES = [
+        { city: "Brisbane", region: "QLD", tz: "Australia/Brisbane" },
+        { city: "Perth", region: "WA", tz: "Australia/Perth" },
+        { city: "Shanghai", region: "China", tz: "Asia/Shanghai" },
+        { city: "Salt Lake City", region: "Utah", tz: "America/Denver" },
+        { city: "London", region: "UK", tz: "Europe/London" }
+      ];
+      var HOME_TZ = ZONES[0].tz;
+      var strip = document.getElementById("strip");
+
+      strip.innerHTML = ZONES.map(function (z) {
+        return (
+          '<div class="cell">' +
+            '<div class="label">' +
+              '<span class="city">' + z.city + '</span>' +
+              '<span class="region">' + z.region + '</span>' +
+            "</div>" +
+            '<div class="time-row">' +
+              '<span class="time"></span>' +
+              '<span class="day"></span>' +
+            "</div>" +
+          "</div>"
+        );
+      }).join("");
+
+      var formatters = ZONES.map(function (z) {
+        return {
+          time: new Intl.DateTimeFormat("en-US", {
+            timeZone: z.tz,
+            hour: "numeric",
+            minute: "2-digit",
+            hour12: true
+          }),
+          date: new Intl.DateTimeFormat("en-US", {
+            timeZone: z.tz,
+            weekday: "short",
+            year: "numeric",
+            month: "numeric",
+            day: "numeric"
+          }),
+          homeDate: new Intl.DateTimeFormat("en-US", {
+            timeZone: HOME_TZ,
+            year: "numeric",
+            month: "numeric",
+            day: "numeric"
+          })
+        };
+      });
+
+      function part(parts, type) {
+        for (var i = 0; i < parts.length; i++) {
+          if (parts[i].type === type) return parts[i].value;
+        }
+        return "";
+      }
+
+      function dateKey(fmt, now) {
+        var p = fmt.formatToParts(now);
+        return part(p, "year") + "-" + part(p, "month") + "-" + part(p, "day");
+      }
+
+      function tick() {
+        var now = new Date();
+        var homeKey = dateKey(formatters[0].homeDate, now);
+        for (var i = 0; i < ZONES.length; i++) {
+          var tf = formatters[i].time.formatToParts(now);
+          var hour = part(tf, "hour");
+          var minute = part(tf, "minute");
+          var period = (part(tf, "dayPeriod") || "").toLowerCase();
+          var cell = strip.children[i];
+          cell.querySelector(".time").textContent = hour + ":" + minute + " " + period;
+          var dayEl = cell.querySelector(".day");
+          if (dateKey(formatters[i].date, now) === homeKey) {
+            dayEl.textContent = "";
+          } else {
+            dayEl.textContent = part(formatters[i].date.formatToParts(now), "weekday");
+          }
+        }
+      }
+
+      tick();
+      setInterval(tick, 15000);
+      document.addEventListener("visibilitychange", function () {
+        if (!document.hidden) tick();
+      });
+    })();
+  </script>
+</body>
+</html>
